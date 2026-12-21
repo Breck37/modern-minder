@@ -1,1 +1,29 @@
 nodeLinker: hoisted
+
+# --- Supply-chain safety (applies on CI and on every local machine) ---
+# See "Dependency safety" in CLAUDE.md before changing anything below.
+
+# Never resolve a version published less than 1 day (1440 min) ago.
+# Most compromised releases are caught and pulled within hours.
+minimumReleaseAge: 1440
+
+# Dependency install scripts (postinstall etc.) never run unless allowed here,
+# and an install fails if a new, unreviewed one appears.
+strictDepBuilds: true
+allowBuilds:
+  # Prebuilt binaries ship as optional deps; the script only builds from source.
+  '@parcel/watcher': false
+  # Fallback binary downloader; pnpm already installs the right binary.
+  unrs-resolver: false
+
+# Transitive deps may only come from the registry, not git or tarball URLs.
+blockExoticSubdeps: true
+
+# Fail if a release has weaker publish provenance than earlier ones
+# (e.g. trusted publisher -> manual publish), a common takeover sign.
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  # Maintainer-published 0.7.x backport released alongside 0.8.0 (Apr 2026).
+  - 'prettier-plugin-tailwindcss@0.7.4'
+  # 3.x backport published after 4.x moved to trusted publishing (2025).
+  - 'eslint-import-resolver-typescript@3.10.1'
