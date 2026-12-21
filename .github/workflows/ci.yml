@@ -6,6 +6,12 @@ on:
   push:
     branches: [main]
 
+# Least privilege: no job here needs to write to the repo.
+permissions:
+  contents: read
+
+# Third-party actions are pinned to full commit SHAs (tags can be moved by
+# whoever controls the action's repo). Dependabot keeps the SHAs current.
 jobs:
   check:
     name: ${{ matrix.name }}
@@ -23,12 +29,16 @@ jobs:
           - name: Test
             run: pnpm test --passWithNoTests
     steps:
-      - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
           cache: pnpm
+      # pnpm-workspace.yaml makes this fail if any dependency has an
+      # install script that is not reviewed in `allowBuilds`.
       - run: pnpm install --frozen-lockfile
       - run: ${{ matrix.run }}
 
@@ -44,11 +54,14 @@ jobs:
     # block merges.
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: npx expo-doctor
+      # Pinned: an unpinned `npx expo-doctor` runs whatever was published last.
+      - run: pnpm dlx expo-doctor@1.21.9

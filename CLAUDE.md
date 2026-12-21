@@ -17,15 +17,42 @@ lockfile was also corrupted by concurrent squash-merges (duplicate keys). Fixed
 by upgrading to SDK 58, which ships React Native 0.88.
 
 - To upgrade the SDK: `npx expo install expo@<sdk> --fix`
-- To check drift: `npx expo-doctor` (CI reports it)
-- `.github/dependabot.yml` ignores minor/major bumps of these packages, and
-  auto-merge only takes patch updates. Keep it that way.
+- To check drift: `pnpm dlx expo-doctor@1.21.9` (CI reports it; same pin as CI)
+- `.github/dependabot.yml` ignores minor/major bumps of these packages.
+  Dependabot PRs are merged by hand after CI passes (no auto-merge).
 
 Other pins that are not SDK-managed but must stay put:
 
 - `tailwindcss` stays on v3: NativeWind 4 only supports Tailwind CSS v3.
 - `eslint` stays on v9: `eslint-plugin-react` (via `eslint-config-expo`)
   crashes on ESLint 10.
+
+## Dependency safety (supply chain)
+
+This app ships to the App Store, so every dependency is a liability until
+checked. The guards live in the repo so they apply on CI and on every machine:
+
+- **`pnpm-workspace.yaml`**: `minimumReleaseAge` (no version younger than
+  1 day), `strictDepBuilds` + `allowBuilds` (no dependency install scripts
+  unless reviewed), `blockExoticSubdeps` (no git/tarball transitive deps),
+  `trustPolicy: no-downgrade` (fail on weaker publish provenance). Do not
+  loosen these to get an install through: investigate the package first.
+  An exclusion needs a comment saying what was checked.
+- **CI (`.github/workflows/supply-chain.yml`)**: lockfile integrity
+  (`scripts/check-lockfile.mjs`), `pnpm audit --audit-level high` (also weekly),
+  and GitHub's dependency review on PRs (blocks new vulnerable deps and
+  licenses not safe for a paid app, e.g. GPL/AGPL/LGPL).
+- **Dependabot** waits out a cooldown (3 days patch, 7 minor, 14 major).
+- GitHub Actions are pinned to full commit SHAs; one-off CLIs run pinned
+  (`pnpm dlx tool@x.y.z`), never a bare `npx tool`.
+- Before adding or upgrading a package: check its advisories (`pnpm audit`,
+  GitHub advisories, Socket), its age, its maintainers and its license.
+  Fix vulnerabilities by rolling forward
+  (`pnpm update --depth Infinity <pkg>`), never by downgrading.
+- If an install fails with `ERR_PNPM_IGNORED_BUILDS` on a package you did not
+  add, a dependency gained an install script: treat it as suspicious. If it
+  appears right after pulling these settings, `rm -rf node_modules` and
+  reinstall to clear stale state.
 
 ## Commands
 
